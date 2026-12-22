@@ -2,23 +2,27 @@ from flask import Flask, render_template, request, redirect, url_for, session, s
 from flask_cors import CORS
 import mysql.connector
 import secrets
+import os
+import hmac
 import pandas as pd  # Import pandas for data handling
 import matplotlib.pyplot as plt  # Import matplotlib for generating charts
 
 # Flask app setup
 app = Flask(__name__)
-app.secret_key = secrets.token_hex(16)
+app.secret_key = os.environ.get('FLASK_SECRET_KEY') or secrets.token_hex(32)
 
 # Enable CORS
 CORS(app)
 
 # MySQL Database Configuration
 db = mysql.connector.connect(
-    host="localhost",
-    user="harukidhruv",  # Replace with your MySQL username
-    password="My$QLr00t#2024",  # Replace with your MySQL password
-    database="PENmanagement"  # Replace with your database name
+    host=os.environ.get("DB_HOST", "localhost"),
+    user=os.environ["DB_USER"],
+    password=os.environ["DB_PASSWORD"],
+    database=os.environ.get("DB_NAME", "PENmanagement")
 )
+ADMIN_USERNAME = os.environ["ADMIN_USERNAME"]
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 
 # Routes
 
@@ -33,8 +37,8 @@ def login_admin():
         username = request.form.get("username")
         password = request.form.get("password")
 
-        # Hardcoded admin credentials
-        if username == "admin" and password == "admin123":
+        if (hmac.compare_digest((username or "").encode(), ADMIN_USERNAME.encode())
+                and hmac.compare_digest((password or "").encode(), ADMIN_PASSWORD.encode())):
             session["admin"] = True  # Set admin session
             return redirect(url_for("admin_dashboard"))  # Redirect to admin dashboard
         else:
@@ -317,4 +321,4 @@ def logout():
     return redirect(url_for("home"))  # Redirect to home page
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)
